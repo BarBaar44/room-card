@@ -14,11 +14,12 @@ The drawing is the owner's house: an attic with a dakkapel on both sides (two ro
 |---|---|
 | Name row | The card name, or the first warning: `Front door open`, `Garden doors open`, `Kitchen door open`, `Living window open` (red), then `Office light unavailable` (amber). `+2` when there are more |
 | Big number | How many room lights and bed lights are on, or `All off` |
-| Status line | Only what matters now: `Shower running`, `Bath 78 %, fan on` (humidity at or above `humidity_alert`), `Living heating to 21,5°` (or `Heating Living, Bedroom 1`). With nothing going on: the average inside temperature |
+| Status line | Only what matters now: `Shower running`, `Bath 78 %, fan on` (humidity at or above `humidity_alert`), `Living heating to 21,5°` (or `Heating Living, Bedroom 1`), `Air the attic +2,1 g/m³`, `Laundry drying`. With nothing going on: the average inside temperature |
 | Rooms | Short name and temperature (1 decimal, your locale). A lit room glows amber; a dark room is black glass at night and silver by day. An unavailable light dims its room |
 | Bedrooms | `attic_left` and `first_1`: a bed light by the headboard that turns yellow when on. `first_3`: a ceiling fan that spins when on |
 | Bathroom | Shower cabin with running water while the shower is on; steam and the humidity in blue at or above `humidity_alert` or while showering; air rising into the ceiling extractor while the fan runs |
 | Living room | Radiator that glows with heat waves while its thermostat is heating; open passage to the kitchen |
+| Attic air | While `airing` is on: a draught of air by both dakkapel windows and the garden-side dakkapel window swung open. While `laundry` is on (or its timer runs): a washing line with a shirt, socks and a towel in the right attic room. Holding an attic room shows the airing, the attic-vs-outside difference and the laundry with the time left |
 | Kitchen | Lit by day; at night dark, or warm while `kitchen_light` is on. Its door and window on the garden side follow the same |
 | Garden side | The facade from the Gardenview House card: sun screen cassette, French doors, brick pier with the lantern, kitchen door and window. At night the French doors and the `first_3` window glow while that room's light is on; the bathroom window is frosted and glows pale |
 | Night and day | Dark: the `dark` entity (on/off, or an illuminance sensor below `dark_below`), else the sun below the horizon |
@@ -66,6 +67,11 @@ Needs HA 2024.11 or newer (`getGridOptions`).
 | `lantern` | none | Garden lantern (light or switch) |
 | `kitchen_light` | none | Without it, the kitchen is lit by day and dark at night |
 | `front_door`, `garden_door`, `kitchen_door` | none | binary_sensor, on = open |
+| `airing` | none | binary_sensor or input_boolean, on = airing the attic removes moisture now |
+| `airing_margin` | none | sensor: attic minus outside absolute humidity (g/m³), shown next to `Air the attic` and in the details |
+| `laundry` | none | timer (active or paused), or binary_sensor / input_boolean / switch (on), while laundry dries in the attic |
+
+The card only shows `airing` and `laundry`; deciding when airing helps is up to Home Assistant. A simple rule: compare the absolute humidity (g/m³) in the attic with outside, and air when the attic holds at least 1.5 g/m³ more (1 g/m³ while laundry dries).
 
 `rooms`: the keys name the place in the drawing. Each room takes `name` (details pop-up), `short_name` (in the drawing; defaults to `name` when only `name` is set), `temperature`, `humidity`, `light` (tapping the room), `climate` (thermostat), plus the parts the drawing has for that room. Every entity defaults to none.
 

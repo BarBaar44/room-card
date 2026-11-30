@@ -245,6 +245,60 @@ const key = (el, k, shift = false) => el.dispatchEvent(new w.KeyboardEvent("keyd
   assert.equal(round.room_first_4.shower, "binary_sensor.shower");
   assert.equal(round.room_attic_left.short_name, "Loft");
 
+  // attic airing and laundry: status line, drawing, details
+  {
+    const a = new Card(); w.document.body.appendChild(a);
+    a.setConfig({ ...CFG, entities: { ...CFG.entities, airing: "binary_sensor.attic_airing", airing_margin: "sensor.attic_margin", laundry: "timer.laundry" } });
+    const finishes = new Date(Date.now() + 5.2 * 3600000).toISOString();
+    states = { ...states, "binary_sensor.attic_airing": st("off"), "sensor.attic_margin": st("0.4", { unit_of_measurement: "g/m³" }), "timer.laundry": st("idle") };
+    a.hass = mkHass();
+    const ra = a.shadowRoot;
+    const line = () => ra.querySelector(".line").textContent;
+    const breeze = () => ra.querySelector(".pic svg .breeze").closest("g[opacity]").getAttribute("opacity");
+    const laundry = () => [...ra.querySelectorAll(".pic svg g[opacity]")].find((g) => g.querySelector('path[d^="M238 42"]')).getAttribute("opacity");
+    assert(!/Air the attic|Laundry/.test(line()), "nothing while airing is off and no laundry");
+    assert.equal(breeze(), "0");
+    assert.equal(laundry(), "0");
+    states = { ...states, "binary_sensor.attic_airing": st("on"), "sensor.attic_margin": st("2.04", { unit_of_measurement: "g/m³" }), "timer.laundry": st("active", { finishes_at: finishes }) };
+    a.hass = mkHass();
+    assert(/Air the attic \+2[,.]0 g\/m³ · Laundry drying$/.test(line()), `status line: ${line()}`);
+    assert.equal(breeze(), "1", "breeze by the dakkapel windows");
+    assert.equal(laundry(), "1", "laundry line in the attic");
+    assert(ra.querySelectorAll(".pic svg .breeze").length >= 6, "breeze in both attic rooms and the garden-side dakkapel");
+    // details of an attic room: attic air rows
+    key(ra.querySelector('[data-act="attic_right"]'), "Enter", true);
+    const rowsA = [...ra.querySelectorAll(".row")].map((r) => [r.firstChild.textContent, r.lastChild.textContent]);
+    assert.deepEqual(rowsA.slice(-3), [["Airing", "Useful now"], ["Attic vs outside", rowsA[rowsA.length - 2][1]], ["Laundry", "Drying · 5 h 12 min left"]]);
+    assert(/^\+2[,.]0 g\/m³$/.test(rowsA[rowsA.length - 2][1]));
+    ra.querySelector(".dh .x").click();
+    // a paused timer still counts as drying, with the time it had left
+    states = { ...states, "timer.laundry": st("paused", { remaining: "0:40:00" }) };
+    a.hass = mkHass();
+    assert.equal(laundry(), "1", "paused laundry still hangs");
+    assert(/Laundry drying$/.test(line()));
+    key(ra.querySelector('[data-act="attic_right"]'), "Enter", true);
+    assert.equal(ra.querySelector(".row:last-child").lastChild.textContent, "Drying · paused · 40 min left");
+    ra.querySelector(".dh .x").click();
+    // a binary_sensor works for laundry too; unavailable airing shows nothing
+    a.setConfig({ ...CFG, entities: { ...CFG.entities, airing: "binary_sensor.attic_airing", laundry: "input_boolean.laundry" } });
+    states = { ...states, "binary_sensor.attic_airing": st("unavailable"), "input_boolean.laundry": st("on") };
+    a.hass = mkHass();
+    assert.equal(line(), "Bath 78 %, fan on · Living heating to " + line().split("heating to ")[1].split(" ·")[0] + " · Laundry drying");
+    assert.equal(breeze(), "0");
+    // non-bedroom details have no attic rows
+    key(ra.querySelector('[data-act="first_4"]'), "Enter", true);
+    assert(![...ra.querySelectorAll(".row")].some((r) => r.firstChild.textContent === "Airing"));
+    ra.querySelector(".dh .x").click();
+  }
+  bad({ entities: { airing: "nope" } }, /not a valid entity id/);
+  {
+    const ed = Editor.toData({});
+    assert.equal(ed.entities.airing, "", "airing has no default");
+    ed.entities.airing = "binary_sensor.attic_airing";
+    ed.entities.laundry = "timer.laundry";
+    assert.deepEqual(Editor.toConfig(ed, {}).entities, { airing: "binary_sensor.attic_airing", laundry: "timer.laundry" });
+  }
+
   console.log("room-card tests passed");
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
