@@ -3,7 +3,7 @@
 ## v0.5.0
 
 ### Added
-* **Attic air:** new `entities` `airing` (on = airing the attic helps now), `airing_margin` (attic minus outside, g/m³) and `laundry` (a timer, or anything on/off, while laundry dries in the attic).
+* **Attic air:** new `entities` `airing` (on = airing the attic helps now), `airing_margin` (attic minus outside, g/m³) and `laundry` (a timer, running or paused, or anything on/off, while laundry dries in the attic).
 * While airing helps, a draught of air shows by both dakkapel windows and the garden-side dakkapel window swings open; the status line says `Air the attic +2,1 g/m³`.
 * While laundry dries, a washing line hangs in the right attic room and the status line says `Laundry drying`.
 * Holding an attic room shows an "Attic air" section: airing, the difference with outside and the laundry with the time left on its timer.

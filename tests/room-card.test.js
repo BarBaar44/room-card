@@ -255,7 +255,7 @@ const key = (el, k, shift = false) => el.dispatchEvent(new w.KeyboardEvent("keyd
     const ra = a.shadowRoot;
     const line = () => ra.querySelector(".line").textContent;
     const breeze = () => ra.querySelector(".pic svg .breeze").closest("g[opacity]").getAttribute("opacity");
-    const laundry = () => [...ra.querySelectorAll(".pic svg g[opacity]")].find((g) => g.querySelector('path[d^="M227 42"]')).getAttribute("opacity");
+    const laundry = () => [...ra.querySelectorAll(".pic svg g[opacity]")].find((g) => g.querySelector('path[d^="M238 42"]')).getAttribute("opacity");
     assert(!/Air the attic|Laundry/.test(line()), "nothing while airing is off and no laundry");
     assert.equal(breeze(), "0");
     assert.equal(laundry(), "0");
@@ -268,8 +268,16 @@ const key = (el, k, shift = false) => el.dispatchEvent(new w.KeyboardEvent("keyd
     // details of an attic room: attic air rows
     key(ra.querySelector('[data-act="attic_right"]'), "Enter", true);
     const rowsA = [...ra.querySelectorAll(".row")].map((r) => [r.firstChild.textContent, r.lastChild.textContent]);
-    assert.deepEqual(rowsA.slice(-3), [["Airing", "Useful now"], ["Attic vs outside", rowsA[rowsA.length - 2][1]], ["Laundry", "Drying · 5 h left"]]);
+    assert.deepEqual(rowsA.slice(-3), [["Airing", "Useful now"], ["Attic vs outside", rowsA[rowsA.length - 2][1]], ["Laundry", "Drying · 5 h 12 min left"]]);
     assert(/^\+2[,.]0 g\/m³$/.test(rowsA[rowsA.length - 2][1]));
+    ra.querySelector(".dh .x").click();
+    // a paused timer still counts as drying, with the time it had left
+    states = { ...states, "timer.laundry": st("paused", { remaining: "0:40:00" }) };
+    a.hass = mkHass();
+    assert.equal(laundry(), "1", "paused laundry still hangs");
+    assert(/Laundry drying$/.test(line()));
+    key(ra.querySelector('[data-act="attic_right"]'), "Enter", true);
+    assert.equal(ra.querySelector(".row:last-child").lastChild.textContent, "Drying · paused · 40 min left");
     ra.querySelector(".dh .x").click();
     // a binary_sensor works for laundry too; unavailable airing shows nothing
     a.setConfig({ ...CFG, entities: { ...CFG.entities, airing: "binary_sensor.attic_airing", laundry: "input_boolean.laundry" } });

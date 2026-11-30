@@ -212,7 +212,7 @@ const rcScene = (v) => `<defs>
 <g class="room ${v.cls.attic_left}" data-act="attic_left" role="button" tabindex="0" aria-label="${v.aria.attic_left}"><polygon points="50,104 50,42 136,42 177,19 177,104" fill="${v.fill.attic_left}"></polygon><g fill="${v.ink.attic_left}"><rect x="56" y="66" width="6" height="38" rx="1.5"></rect><rect x="60" y="80" width="46" height="12" rx="3"></rect><rect x="64" y="92" width="4" height="12"></rect><rect x="99" y="92" width="4" height="12"></rect><rect x="65" y="73" width="15" height="7" rx="3.5"></rect></g><text transform="matrix(1.1416 0 0 1 -15.854 0)" x="112" y="64" font-size="11" fill="${v.txt2.attic_left}">${v.label.attic_left}</text><text transform="matrix(1.1416 0 0 1 -15.854 0)" x="112" y="82" font-size="16" font-weight="500" fill="${v.txt.attic_left}" style="font-variant-numeric: tabular-nums">${v.temp.attic_left}</text></g>
 <g class="hit ${v.cls.bed_attic_left}" data-act="bed_attic_left" role="button" tabindex="0" aria-label="Bed light"><circle cx="72" cy="68" r="16" fill="transparent"></circle><path d="M62 59h10v4" fill="none" stroke="#111" stroke-width="1.8"></path><path d="M65.5 72l2.5-9h8l2.5 9z" fill="${v.spotColor.attic_left}" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></path><path d="M65.5 72h13" stroke="#111" stroke-width="1.4"></path></g>
 <g opacity="${v.o.airing}" pointer-events="none" aria-hidden="true" fill="none" stroke="${v.breezeColor}" stroke-width="1.4" stroke-linecap="round"><path class="breeze" d="M53 47q2.5-2 5 0t5 0"></path><path class="breeze b" d="M53 53q2.5-2 5 0t5 0"></path><path class="breeze r" d="M293 47q2.5-2 5 0t5 0"></path><path class="breeze r b" d="M293 53q2.5-2 5 0t5 0"></path></g>
-<g opacity="${v.o.laundry}" pointer-events="none" aria-hidden="true" stroke="#111" stroke-linejoin="round"><path d="M227 42v5h59v-5" fill="none" stroke="${v.lineInk}" stroke-width=".9"></path><path d="M234 47h8l4 3.2-2 3-2-1v9.3h-8v-9.3l-2 1-2-3z" fill="#9ecbe8" stroke-width="1"></path><path d="M250 47h3v7.5l2.4 2.2h-4.4l-1-2z" fill="#f3b8a8" stroke-width=".9"></path><path d="M256 47h3v7.5l2.4 2.2h-4.4l-1-2z" fill="#f3b8a8" stroke-width=".9"></path><rect x="266" y="47" width="16" height="15" rx="1" fill="#ffe08a" stroke-width="1"></rect><path d="M266 58.5h16" stroke-width=".7"></path></g>
+<g opacity="${v.o.laundry}" pointer-events="none" aria-hidden="true" stroke="#111" stroke-linejoin="round"><path d="M238 42v5h52v-5" fill="none" stroke="${v.lineInk}" stroke-width=".9"></path><path d="M244 47h8l4 3.2-2 3-2-1v9.3h-8v-9.3l-2 1-2-3z" fill="#9ecbe8" stroke-width="1"></path><path d="M259 47h3v7.5l2.4 2.2h-4.4l-1-2z" fill="#f3b8a8" stroke-width=".9"></path><path d="M265 47h3v7.5l2.4 2.2h-4.4l-1-2z" fill="#f3b8a8" stroke-width=".9"></path><rect x="274" y="47" width="13" height="15" rx="1" fill="#ffe08a" stroke-width="1"></rect><path d="M274 58.5h13" stroke-width=".7"></path></g>
 <rect x="177" y="18" width="4" height="86" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></rect>
 <polygon points="131,35 179,6 227,35 222,42 179,18 136,42" fill="#4a403c" stroke="#111" stroke-width="2.2" stroke-linejoin="round"></polygon>
 <polygon points="8,110 43,89 50,89 50,104 25,104" fill="#4a403c" stroke="#111" stroke-width="2.2" stroke-linejoin="round"></polygon>
@@ -405,8 +405,8 @@ class RoomCard extends HTMLElement {
   _on(id) { return !!id && !this._unavail(id) && this._disp(id) === "on"; }
   _open(id) { const s = this._st(id); return !!s && s.state === "on"; }
   _num(id) { const s = this._st(id); return s ? rcNum(s.state) : null; }
-  /* on, or a running timer */
-  _active(id) { const s = this._st(id); return !!s && (s.state === "on" || s.state === "active"); }
+  /* on, or a running or paused timer */
+  _active(id) { const s = this._st(id); return !!s && ["on", "active", "paused"].includes(s.state); }
   _margin() {
     const m = this._num(this._config.entities.airing_margin);
     return m === null ? "" : `${m >= 0 ? "+" : "−"}${this._fmt(Math.abs(m))} g/m³`;
@@ -839,11 +839,20 @@ class RoomCard extends HTMLElement {
     if (sens.join("")) sections.push(`<h3>Doors and sensors</h3>${sens.join("")}`);
     if (this._detail === "attic_left" || this._detail === "attic_right") {
       const e = c.entities;
+      /* time left on a laundry timer: finishes_at while running, remaining (H:MM:SS) while paused */
       const left = (s) => {
-        const end = s.attributes && Date.parse(s.attributes.finishes_at);
-        if (!end || isNaN(end)) return "Drying";
-        const h = Math.round((end - Date.now()) / 3600000);
-        return h >= 1 ? `Drying · ${h} h left` : "Drying · under 1 h left";
+        const a = s.attributes || {};
+        let ms = NaN;
+        if (s.state === "active") ms = Date.parse(a.finishes_at) - Date.now();
+        else if (s.state === "paused" && typeof a.remaining === "string") {
+          const [h, m, sec] = a.remaining.split(":").map(Number);
+          ms = ((h * 60 + m) * 60 + sec) * 1000;
+        }
+        const pre = s.state === "paused" ? "Drying · paused" : "Drying";
+        if (isNaN(ms)) return pre;
+        const min = Math.max(0, Math.round(ms / 60000));
+        const t = min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""}`;
+        return `${pre} · ${t} left`;
       };
       const air = [
         row("Airing", e.airing, val(e.airing, (s) => (s.state === "on" ? "Useful now" : "Not now")), this._on(e.airing) ? "blue" : ""),

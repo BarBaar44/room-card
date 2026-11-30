@@ -69,7 +69,7 @@ Needs HA 2024.11 or newer (`getGridOptions`).
 | `front_door`, `garden_door`, `kitchen_door` | none | binary_sensor, on = open |
 | `airing` | none | binary_sensor or input_boolean, on = airing the attic removes moisture now |
 | `airing_margin` | none | sensor: attic minus outside absolute humidity (g/m³), shown next to `Air the attic` and in the details |
-| `laundry` | none | timer (active), or binary_sensor / input_boolean / switch (on), while laundry dries in the attic |
+| `laundry` | none | timer (active or paused), or binary_sensor / input_boolean / switch (on), while laundry dries in the attic |
 
 The card only shows `airing` and `laundry`; deciding when airing helps is up to Home Assistant. A simple rule: compare the absolute humidity (g/m³) in the attic with outside, and air when the attic holds at least 1.5 g/m³ more (1 g/m³ while laundry dries).
 
