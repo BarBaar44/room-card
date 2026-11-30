@@ -19,7 +19,7 @@
 // Everything sits in one block so the top-level names cannot clash with the
 // sister cards when the files are loaded as classic scripts.
 {
-const VERSION = "0.4.1";
+const VERSION = "0.5.0";
 
 const RC_HOLD_MS = 500;
 const RC_MOVE_PX = 10;
@@ -56,6 +56,9 @@ const RC_DEFAULTS = {
     front_door: null,
     garden_door: null,
     kitchen_door: null,
+    airing: null, // binary_sensor / input_boolean, on = airing the attic removes moisture now
+    airing_margin: null, // sensor: attic minus outside absolute humidity (g/m³), shown with airing
+    laundry: null, // timer (active) or binary_sensor / input_boolean / switch (on) while laundry dries in the attic
   },
   /* Every role defaults to null (not shown). Names describe the place in the drawing. */
   rooms: {
@@ -203,11 +206,13 @@ const rcScene = (v) => `<defs>
 <polygon points="300.0,312.0 360.0,292.0 360.0,298.0 300.0,318.0" fill="#111" ></polygon>
 <rect x="174" y="2" width="12.3" height="22" fill="#b97c6e" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></rect><rect x="171.5" y="-2" width="17.5" height="5" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></rect>
 <polygon points="309,110 159,6 219,-14 369,90" fill="#3a3331" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon>
-<polygon points="33.8,35.0 122.2,35.0 166.2,20.3 77.8,20.3" fill="#4a403c" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="33.8,33.0 33.8,36.0 77.8,21.3 77.8,18.3" fill="#f4f2ee" stroke="#111" stroke-width="1"></polygon><polygon points="278.2,36.0 322.2,21.3 322.2,74.0 278.2,88.7" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><line x1="278.2" y1="44.0" x2="322.2" y2="29.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="50.0" x2="322.2" y2="35.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="56.0" x2="322.2" y2="41.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="62.0" x2="322.2" y2="47.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="68.0" x2="322.2" y2="53.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="74.0" x2="322.2" y2="59.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="80.0" x2="322.2" y2="65.3" stroke="#c9c5bd" stroke-width=".6"></line><polygon points="287.2,44.0 311.2,36.0 311.2,66.0 287.2,74.0" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="288.8,46.5 309.6,39.5 309.6,63.5 288.8,70.5" fill="${v.winGlass}" stroke="#111" stroke-width=".8"></polygon><line x1="299.2" y1="43.0" x2="299.2" y2="67.0" stroke="#f4f2ee" stroke-width="2"></line><polygon points="286.2,74.3 312.2,65.7 312.2,68.7 286.2,77.3" fill="#f4f2ee" stroke="#111" stroke-width="1"></polygon><polygon points="195.8,35.0 284.3,35.0 328.3,20.3 239.8,20.3" fill="#4a403c" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="284.3,33.0 284.3,36.0 328.3,21.3 328.3,18.3" fill="#f4f2ee" stroke="#111" stroke-width="1"></polygon>
+<polygon points="33.8,35.0 122.2,35.0 166.2,20.3 77.8,20.3" fill="#4a403c" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="33.8,33.0 33.8,36.0 77.8,21.3 77.8,18.3" fill="#f4f2ee" stroke="#111" stroke-width="1"></polygon><polygon points="278.2,36.0 322.2,21.3 322.2,74.0 278.2,88.7" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><line x1="278.2" y1="44.0" x2="322.2" y2="29.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="50.0" x2="322.2" y2="35.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="56.0" x2="322.2" y2="41.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="62.0" x2="322.2" y2="47.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="68.0" x2="322.2" y2="53.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="74.0" x2="322.2" y2="59.3" stroke="#c9c5bd" stroke-width=".6"></line><line x1="278.2" y1="80.0" x2="322.2" y2="65.3" stroke="#c9c5bd" stroke-width=".6"></line><polygon points="287.2,44.0 311.2,36.0 311.2,66.0 287.2,74.0" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="288.8,46.5 309.6,39.5 309.6,63.5 288.8,70.5" fill="${v.winGlass}" stroke="#111" stroke-width=".8"></polygon><line x1="299.2" y1="43.0" x2="299.2" y2="67.0" stroke="#f4f2ee" stroke-width="2"></line><polygon points="286.2,74.3 312.2,65.7 312.2,68.7 286.2,77.3" fill="#f4f2ee" stroke="#111" stroke-width="1"></polygon><g opacity="${v.o.airing}" pointer-events="none" aria-hidden="true"><polygon points="299.9,42.8 309.6,39.5 309.6,63.5 299.9,66.8" fill="${v.openGlass}" stroke="#111" stroke-width=".8"></polygon><polygon points="311.2,36.6 318.6,40.6 318.6,69.4 311.2,65.6" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="312.6,39.6 317.2,42.1 317.2,66.6 312.6,64.1" fill="${v.winGlass}" stroke="#111" stroke-width=".8"></polygon><g fill="none" stroke="${v.breezeColor}" stroke-width="1.3" stroke-linecap="round"><path class="breeze r" d="M301 50q2-1.6 4 0t4 0"></path><path class="breeze r b" d="M301 57q2-1.6 4 0t4 0"></path></g></g><polygon points="195.8,35.0 284.3,35.0 328.3,20.3 239.8,20.3" fill="#4a403c" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></polygon><polygon points="284.3,33.0 284.3,36.0 328.3,21.3 328.3,18.3" fill="#f4f2ee" stroke="#111" stroke-width="1"></polygon>
 <g transform="matrix(0.876 0 0 1 2.232 0)">
 <g class="room ${v.cls.attic_right}" data-act="attic_right" role="button" tabindex="0" aria-label="${v.aria.attic_right}"><polygon points="181,19 222,42 308,42 308,104 181,104" fill="${v.fill.attic_right}"></polygon><g fill="none" stroke="${v.ink.attic_right}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="252" cy="92" r="11"></circle><circle cx="284" cy="92" r="11"></circle><path d="M252 92l10-15h14l8 15M262 77l7 15h15M276 77l-1-5h-5M258 72h9"></path></g><text transform="matrix(1.1416 0 0 1 -26.753 0)" x="189" y="64" font-size="11" fill="${v.txt2.attic_right}">${v.label.attic_right}</text><text transform="matrix(1.1416 0 0 1 -26.753 0)" x="189" y="82" font-size="16" font-weight="500" fill="${v.txt.attic_right}" style="font-variant-numeric: tabular-nums">${v.temp.attic_right}</text></g>
 <g class="room ${v.cls.attic_left}" data-act="attic_left" role="button" tabindex="0" aria-label="${v.aria.attic_left}"><polygon points="50,104 50,42 136,42 177,19 177,104" fill="${v.fill.attic_left}"></polygon><g fill="${v.ink.attic_left}"><rect x="56" y="66" width="6" height="38" rx="1.5"></rect><rect x="60" y="80" width="46" height="12" rx="3"></rect><rect x="64" y="92" width="4" height="12"></rect><rect x="99" y="92" width="4" height="12"></rect><rect x="65" y="73" width="15" height="7" rx="3.5"></rect></g><text transform="matrix(1.1416 0 0 1 -15.854 0)" x="112" y="64" font-size="11" fill="${v.txt2.attic_left}">${v.label.attic_left}</text><text transform="matrix(1.1416 0 0 1 -15.854 0)" x="112" y="82" font-size="16" font-weight="500" fill="${v.txt.attic_left}" style="font-variant-numeric: tabular-nums">${v.temp.attic_left}</text></g>
 <g class="hit ${v.cls.bed_attic_left}" data-act="bed_attic_left" role="button" tabindex="0" aria-label="Bed light"><circle cx="72" cy="68" r="16" fill="transparent"></circle><path d="M62 59h10v4" fill="none" stroke="#111" stroke-width="1.8"></path><path d="M65.5 72l2.5-9h8l2.5 9z" fill="${v.spotColor.attic_left}" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></path><path d="M65.5 72h13" stroke="#111" stroke-width="1.4"></path></g>
+<g opacity="${v.o.airing}" pointer-events="none" aria-hidden="true" fill="none" stroke="${v.breezeColor}" stroke-width="1.4" stroke-linecap="round"><path class="breeze" d="M53 47q2.5-2 5 0t5 0"></path><path class="breeze b" d="M53 53q2.5-2 5 0t5 0"></path><path class="breeze r" d="M293 47q2.5-2 5 0t5 0"></path><path class="breeze r b" d="M293 53q2.5-2 5 0t5 0"></path></g>
+<g opacity="${v.o.laundry}" pointer-events="none" aria-hidden="true" stroke="#111" stroke-linejoin="round"><path d="M227 42v5h59v-5" fill="none" stroke="${v.lineInk}" stroke-width=".9"></path><path d="M234 47h8l4 3.2-2 3-2-1v9.3h-8v-9.3l-2 1-2-3z" fill="#9ecbe8" stroke-width="1"></path><path d="M250 47h3v7.5l2.4 2.2h-4.4l-1-2z" fill="#f3b8a8" stroke-width=".9"></path><path d="M256 47h3v7.5l2.4 2.2h-4.4l-1-2z" fill="#f3b8a8" stroke-width=".9"></path><rect x="266" y="47" width="16" height="15" rx="1" fill="#ffe08a" stroke-width="1"></rect><path d="M266 58.5h16" stroke-width=".7"></path></g>
 <rect x="177" y="18" width="4" height="86" fill="#f4f2ee" stroke="#111" stroke-width="1.4" stroke-linejoin="round"></rect>
 <polygon points="131,35 179,6 227,35 222,42 179,18 136,42" fill="#4a403c" stroke="#111" stroke-width="2.2" stroke-linejoin="round"></polygon>
 <polygon points="8,110 43,89 50,89 50,104 25,104" fill="#4a403c" stroke="#111" stroke-width="2.2" stroke-linejoin="round"></polygon>
@@ -298,11 +303,16 @@ ${Object.values(RC_COLORS).map(([v, d]) => `    ${v}: ${d};`).join("\n")}
   .air { animation: rc-air 1.4s linear infinite; }
   .air.b { animation-delay: -.7s; }
   @keyframes rc-air { 0% { transform: translateY(6px); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-4px); opacity: 0; } }
+  .breeze { transform-box: fill-box; animation: rc-breeze 2.4s ease-in-out infinite; }
+  .breeze.b { animation-delay: -1.2s; }
+  .breeze.r { animation-name: rc-breeze-r; }
+  @keyframes rc-breeze { 0% { transform: translateX(-4px); opacity: 0; } 40% { opacity: .95; } 100% { transform: translateX(5px); opacity: 0; } }
+  @keyframes rc-breeze-r { 0% { transform: translateX(4px); opacity: 0; } 40% { opacity: .95; } 100% { transform: translateX(-5px); opacity: 0; } }
   .water { stroke-dasharray: 3 5; animation: rc-water .5s linear infinite; }
   .water.b { animation-duration: .42s; }
   @keyframes rc-water { to { stroke-dashoffset: -8; } }
   @media (prefers-reduced-motion: reduce) {
-    .spin, .steam, .heat, .air, .water, .failed { animation: none; }
+    .spin, .steam, .heat, .air, .breeze, .water, .failed { animation: none; }
     .room, .hit { transition: none; }
   }
 
@@ -395,6 +405,12 @@ class RoomCard extends HTMLElement {
   _on(id) { return !!id && !this._unavail(id) && this._disp(id) === "on"; }
   _open(id) { const s = this._st(id); return !!s && s.state === "on"; }
   _num(id) { const s = this._st(id); return s ? rcNum(s.state) : null; }
+  /* on, or a running timer */
+  _active(id) { const s = this._st(id); return !!s && (s.state === "on" || s.state === "active"); }
+  _margin() {
+    const m = this._num(this._config.entities.airing_margin);
+    return m === null ? "" : `${m >= 0 ? "+" : "−"}${this._fmt(Math.abs(m))} g/m³`;
+  }
 
   _fmt(n) {
     if (n === null) return "–";
@@ -675,6 +691,9 @@ class RoomCard extends HTMLElement {
     } else if (heating.length > 1) {
       parts.push(`Heating ${heating.map((s) => R[s].short_name).join(", ")}`);
     }
+    const ents = this._config.entities;
+    if (this._on(ents.airing)) parts.push(`Air the attic${this._margin() ? ` ${this._margin()}` : ""}`);
+    if (this._active(ents.laundry)) parts.push("Laundry drying");
     if (!parts.length) {
       const temps = RC_SLOTS.map((s) => this._num(R[s].temperature)).filter((n) => n !== null);
       if (temps.length) parts.push(`Inside ${this._fmt(temps.reduce((a, b) => a + b, 0) / temps.length)}° on average`);
@@ -745,6 +764,12 @@ class RoomCard extends HTMLElement {
     v.kitchenGlass = night ? (kitchenOn ? "#ffc552" : "#14181c") : `url(#${u}-day)`;
     v.lanternGlass = this._on(c.entities.lantern) ? "#ffd54f" : "#3a3a3a";
     v.hemColor = "#ff9800";
+
+    v.o.airing = this._on(c.entities.airing) ? 1 : 0;
+    v.o.laundry = this._active(c.entities.laundry) ? 1 : 0;
+    v.breezeColor = night ? "#90caf9" : "#1e88e5";
+    v.openGlass = night ? "#050607" : "#5f6a72";
+    v.lineInk = night ? "#9b9b9b" : "#111";
     return v;
   }
 
@@ -812,6 +837,21 @@ class RoomCard extends HTMLElement {
       sens.push(row("Kitchen door", c.entities.kitchen_door, openClosed(c.entities.kitchen_door), this._open(c.entities.kitchen_door) ? "warn" : ""));
     }
     if (sens.join("")) sections.push(`<h3>Doors and sensors</h3>${sens.join("")}`);
+    if (this._detail === "attic_left" || this._detail === "attic_right") {
+      const e = c.entities;
+      const left = (s) => {
+        const end = s.attributes && Date.parse(s.attributes.finishes_at);
+        if (!end || isNaN(end)) return "Drying";
+        const h = Math.round((end - Date.now()) / 3600000);
+        return h >= 1 ? `Drying · ${h} h left` : "Drying · under 1 h left";
+      };
+      const air = [
+        row("Airing", e.airing, val(e.airing, (s) => (s.state === "on" ? "Useful now" : "Not now")), this._on(e.airing) ? "blue" : ""),
+        row("Attic vs outside", e.airing_margin, val(e.airing_margin, () => this._margin())),
+        row("Laundry", e.laundry, val(e.laundry, (s) => (this._active(e.laundry) ? left(s) : "None")), this._active(e.laundry) ? "on" : ""),
+      ].join("");
+      if (air) sections.push(`<h3>Attic air</h3>${air}`);
+    }
     const html = sections.join("") || '<div class="note">Nothing configured for this room.</div>';
     this._setText(this._els.dt, r.name);
     if (this._els.ds.innerHTML !== html) this._els.ds.innerHTML = html;
@@ -834,6 +874,7 @@ const RC_ROLE_DOMAINS = {
   shower: ["binary_sensor", "input_boolean", "switch"], door: ["binary_sensor"], window: ["binary_sensor"], occupancy: ["binary_sensor"],
   dark: ["sensor", "binary_sensor", "input_boolean"], sun: ["sun"], lantern: ["light", "switch"], kitchen_light: ["light", "switch"],
   front_door: ["binary_sensor"], garden_door: ["binary_sensor"], kitchen_door: ["binary_sensor"],
+  airing: ["binary_sensor", "input_boolean"], airing_margin: ["sensor"], laundry: ["timer", "binary_sensor", "input_boolean", "switch"],
 };
 const rcEntitySel = (role) => ({ entity: RC_ROLE_DOMAINS[role] ? { filter: { domain: RC_ROLE_DOMAINS[role] } } : {} });
 const RC_ROOM_ICONS = { attic_left: "mdi:bed", attic_right: "mdi:bike-fast", first_1: "mdi:bed", first_2: "mdi:desk", first_3: "mdi:bed-king", first_4: "mdi:shower", ground_left: "mdi:coat-rack", ground_right: "mdi:sofa" };
@@ -860,6 +901,7 @@ const RC_EDITOR_LABELS = {
   name: "Card name", short_name: "Name in the drawing", humidity_alert: "Bathroom humidity alert", dark_below: "Dark below",
   dark: "Dark sensor (empty: the sun)", sun: "Sun", lantern: "Garden lantern", kitchen_light: "Kitchen light",
   front_door: "Front door", garden_door: "Garden doors", kitchen_door: "Kitchen door",
+  airing: "Attic airing useful (on: air now)", airing_margin: "Attic minus outside humidity (g/m³)", laundry: "Laundry drying in the attic (timer or on/off)",
   temperature: "Temperature", humidity: "Humidity", light: "Light (tap the room)", climate: "Thermostat",
   bed_light: "Bed light", fan: "Fan", shower: "Shower running", door: "Door", window: "Window", occupancy: "Motion",
 };

@@ -15,6 +15,9 @@ entities:
   front_door: binary_sensor.front_door
   garden_door: binary_sensor.garden_doors
   kitchen_door: binary_sensor.kitchen_door
+  airing: binary_sensor.attic_airing_useful # on = airing the attic helps now
+  airing_margin: sensor.attic_airing_margin # g/m³, attic minus outside
+  laundry: timer.laundry_drying # active while laundry dries in the attic
 rooms:
   attic_left: # attic, left: bed under the dakkapel, bed light
     name: Attic bedroom
